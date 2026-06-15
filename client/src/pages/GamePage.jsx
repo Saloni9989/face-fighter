@@ -138,7 +138,10 @@ export default function GamePage() {
       {/* ── HUD TOP ───────────────────────────────────────────── */}
       <div
         className="relative z-20 flex items-start justify-between px-4 py-3 gap-4"
-        style={{ background: 'linear-gradient(180deg, rgba(5,5,16,0.95) 0%, transparent 100%)' }}
+        style={{
+          background: 'linear-gradient(180deg, rgba(18,4,45,0.97) 0%, rgba(18,4,45,0.6) 100%)',
+          borderBottom: '1px solid rgba(180,80,255,0.3)',
+        }}
       >
         <PlayerHUD />
 
@@ -212,7 +215,10 @@ export default function GamePage() {
       {/* ── BOTTOM HUD ────────────────────────────────────────── */}
       <div
         className="relative z-20 flex items-end justify-between px-4 py-3 gap-4"
-        style={{ background: 'linear-gradient(0deg, rgba(5,5,16,0.95) 0%, transparent 100%)' }}
+        style={{
+          background: 'linear-gradient(0deg, rgba(18,4,45,0.97) 0%, rgba(18,4,45,0.6) 100%)',
+          borderTop: '1px solid rgba(180,80,255,0.3)',
+        }}
       >
         {/* Expression panel PIP */}
         <div className="flex items-end gap-3">

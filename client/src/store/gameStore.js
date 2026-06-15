@@ -28,6 +28,8 @@ const useGameStore = create(subscribeWithSelector((set, get) => ({
     rageBar: 0,
     isShielded: false,
     isRaging: false,
+    doubleDamage: false,
+    speedBoost: false,
   },
 
   updatePlayer: (updates) =>
@@ -194,6 +196,8 @@ const useGameStore = create(subscribeWithSelector((set, get) => ({
         rageBar: 0,
         isShielded: false,
         isRaging: false,
+        doubleDamage: false,
+        speedBoost: false,
       },
       enemy: {
         hp: 100,

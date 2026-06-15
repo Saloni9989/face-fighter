@@ -3,23 +3,22 @@ import * as faceapi from 'face-api.js'
 import useGameStore from '../store/gameStore'
 
 /**
- * useFaceDetection — uses face-api.js (pure JS, no WASM issues).
+ * useFaceDetection — face-api.js with EMA smoothing & adaptive thresholds.
  *
- * Models loaded from /public/models (served locally).
- * Detects: happy, angry, surprised, sad, neutral
- * from face-api's built-in expression classifier.
- *
- * Expression → Action mapping:
- *   happy     → JUMP
- *   angry     → ATTACK
- *   surprised → DODGE
- *   sad       → SHIELD
- *   neutral   → IDLE
+ * Problems fixed:
+ * ─ Mismatches: expressions are smoothed over 4 frames (EMA) so a single
+ *   noisy frame can't flip the dominant expression.
+ * ─ Neutral domination: neutral score is penalised when any other expression
+ *   is moderately detected (≥ 0.15).
+ * ─ Debounce is per-expression, so switching expressions quickly still works.
+ * ─ Detection runs at 100ms intervals (10fps) — reliable without lag.
  */
 
-const CONFIDENCE_THRESHOLD = 0.65
-const DEBOUNCE_MS = 1000
-const DETECTION_INTERVAL_MS = 80  // ~12 fps detection, smooth enough
+const SMOOTHING = 0.35          // EMA factor (lower = smoother, higher = faster)
+const THRESHOLD = 0.52          // Confidence needed to trigger an action
+const DEBOUNCE_MS = 1100        // Min ms between same-expression triggers
+const DETECT_INTERVAL = 100     // Detection loop interval in ms
+const MODEL_PATH = '/models'
 
 export default function useFaceDetection() {
   const videoRef    = useRef(null)
@@ -27,20 +26,19 @@ export default function useFaceDetection() {
   const streamRef   = useRef(null)
   const intervalRef = useRef(null)
   const mountedRef  = useRef(true)
+  const smoothRef   = useRef({ happy: 0, angry: 0, surprised: 0, sad: 0, neutral: 1 })
+  const lastTrigger = useRef({})
 
-  const [isReady, setIsReady]   = useState(false)
+  const [isReady,   setIsReady]   = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError]       = useState(null)
-  const [expressions, setExpressions] = useState({
-    happy: 0, angry: 0, surprised: 0, sad: 0, neutral: 1,
-  })
+  const [error,     setError]     = useState(null)
+  const [expressions, setExpressions] = useState(smoothRef.current)
   const [dominantExpression, setDominantExpression] = useState('neutral')
 
-  const lastTrigger  = useRef({})
   const setExpression = useGameStore((s) => s.setExpression)
 
   // ── Detection loop ────────────────────────────────────────────────────────
-  const runDetection = useCallback(async () => {
+  const detect = useCallback(async () => {
     const video = videoRef.current
     if (!video || video.readyState < 2 || !mountedRef.current) return
 
@@ -48,35 +46,44 @@ export default function useFaceDetection() {
       const result = await faceapi
         .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({
           inputSize: 224,
-          scoreThreshold: 0.4,
+          scoreThreshold: 0.35,
         }))
         .withFaceLandmarks()
         .withFaceExpressions()
 
       if (!result || !mountedRef.current) return
 
-      // face-api returns expression scores 0–1
-      const exp = result.expressions
-      const mapped = {
-        happy:     exp.happy     ?? 0,
-        angry:     exp.angry     ?? 0,
-        surprised: exp.surprised ?? 0,
-        sad:       exp.sad       ?? 0,
-        neutral:   exp.neutral   ?? 0,
+      const raw = result.expressions
+
+      // ── EMA Smoothing ──────────────────────────────────────────
+      const prev = smoothRef.current
+      const keys = ['happy', 'angry', 'surprised', 'sad', 'neutral']
+      const smoothed = {}
+      keys.forEach(k => {
+        smoothed[k] = prev[k] * (1 - SMOOTHING) + (raw[k] ?? 0) * SMOOTHING
+      })
+
+      // ── Neutral suppression ────────────────────────────────────
+      // If any non-neutral expression is present, reduce neutral
+      const maxOther = Math.max(smoothed.happy, smoothed.angry, smoothed.surprised, smoothed.sad)
+      if (maxOther > 0.15) {
+        smoothed.neutral = smoothed.neutral * (1 - maxOther * 0.7)
       }
 
-      setExpressions(mapped)
+      smoothRef.current = smoothed
 
-      // Dominant expression
-      const entries = Object.entries(mapped)
-      const [dominant, confidence] = entries.reduce(
-        (best, cur) => (cur[1] > best[1] ? cur : best),
-        ['neutral', 0]
-      )
-      setDominantExpression(dominant)
+      // ── Dominant expression ────────────────────────────────────
+      const [dominant, confidence] = keys
+        .map(k => [k, smoothed[k]])
+        .reduce((best, cur) => cur[1] > best[1] ? cur : best, ['neutral', 0])
 
-      // Trigger game action (debounced + threshold)
-      if (confidence >= CONFIDENCE_THRESHOLD) {
+      if (mountedRef.current) {
+        setExpressions({ ...smoothed })
+        setDominantExpression(dominant)
+      }
+
+      // ── Trigger game action ────────────────────────────────────
+      if (dominant !== 'neutral' && confidence >= THRESHOLD) {
         const now  = Date.now()
         const last = lastTrigger.current[dominant] || 0
         if (now - last > DEBOUNCE_MS) {
@@ -85,32 +92,35 @@ export default function useFaceDetection() {
         }
       }
 
-      // Draw mirrored overlay on canvas
+      // ── Overlay landmarks on canvas ────────────────────────────
       const canvas = canvasRef.current
       if (canvas && video.videoWidth > 0) {
         canvas.width  = video.videoWidth
         canvas.height = video.videoHeight
         const ctx = canvas.getContext('2d')
         ctx.clearRect(0, 0, canvas.width, canvas.height)
-
-        // Mirror context
         ctx.save()
         ctx.scale(-1, 1)
         ctx.translate(-canvas.width, 0)
 
-        // Draw landmark dots
-        const landmarks = result.landmarks.positions
-        ctx.fillStyle = 'rgba(0, 243, 255, 0.6)'
-        landmarks.forEach((pt) => {
+        // Draw landmark dots (subtle)
+        ctx.fillStyle = 'rgba(0,220,255,0.45)'
+        result.landmarks.positions.forEach(pt => {
           ctx.beginPath()
-          ctx.arc(pt.x, pt.y, 1.5, 0, Math.PI * 2)
+          ctx.arc(pt.x, pt.y, 1.2, 0, Math.PI * 2)
           ctx.fill()
         })
 
+        // Draw face box
+        const box = result.detection.box
+        ctx.strokeStyle = `rgba(0,220,255,0.4)`
+        ctx.lineWidth = 1.5
+        ctx.strokeRect(box.x, box.y, box.width, box.height)
+
         ctx.restore()
       }
-    } catch (err) {
-      // Silent — detection errors are transient (blink, turn away, etc.)
+    } catch (_) {
+      // Transient errors (blink, fast movement) — silently ignore
     }
   }, [setExpression])
 
@@ -122,15 +132,14 @@ export default function useFaceDetection() {
     mountedRef.current = true
 
     try {
-      // 1. Load models from /public/models
-      const MODEL_URL = '/models'
+      // Load face-api models
       await Promise.all([
-        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-        faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL),
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_PATH),
+        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_PATH),
+        faceapi.nets.faceExpressionNet.loadFromUri(MODEL_PATH),
       ])
 
-      // 2. Request webcam
+      // Get camera
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480, facingMode: 'user' },
         audio: false,
@@ -139,43 +148,40 @@ export default function useFaceDetection() {
 
       const video = videoRef.current
       if (!video || !mountedRef.current) {
-        stream.getTracks().forEach((t) => t.stop())
+        stream.getTracks().forEach(t => t.stop())
         return
       }
 
       video.srcObject = stream
       await video.play()
 
-      // 3. Start detection interval
-      intervalRef.current = setInterval(runDetection, DETECTION_INTERVAL_MS)
+      // Start detection loop
+      intervalRef.current = setInterval(detect, DETECT_INTERVAL)
 
       if (mountedRef.current) setIsReady(true)
     } catch (err) {
-      console.error('Face detection error:', err)
+      console.error('Camera/model error:', err)
       if (err.name === 'NotAllowedError') {
-        setError('Camera permission denied. Please allow camera access.')
+        setError('Camera permission denied. Click the camera icon in your browser address bar to allow it.')
       } else if (err.name === 'NotFoundError') {
         setError('No camera found on this device.')
       } else {
-        setError(`Camera error: ${err.message}`)
+        setError(`Failed to start camera: ${err.message}`)
       }
     } finally {
       if (mountedRef.current) setIsLoading(false)
     }
-  }, [isLoading, runDetection])
+  }, [isLoading, detect])
 
   // ── Stop camera ───────────────────────────────────────────────────────────
   const stopCamera = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current)
-      intervalRef.current = null
-    }
-    streamRef.current?.getTracks().forEach((t) => t.stop())
+    clearInterval(intervalRef.current)
+    intervalRef.current = null
+    streamRef.current?.getTracks().forEach(t => t.stop())
     streamRef.current = null
     setIsReady(false)
   }, [])
 
-  // Cleanup on unmount
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -184,15 +190,5 @@ export default function useFaceDetection() {
     }
   }, [stopCamera])
 
-  return {
-    videoRef,
-    canvasRef,
-    isReady,
-    isLoading,
-    error,
-    expressions,
-    dominantExpression,
-    startCamera,
-    stopCamera,
-  }
+  return { videoRef, canvasRef, isReady, isLoading, error, expressions, dominantExpression, startCamera, stopCamera }
 }

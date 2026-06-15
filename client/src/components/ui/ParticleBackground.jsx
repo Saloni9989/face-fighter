@@ -25,36 +25,36 @@ export default function ParticleBackground() {
     const particles = Array.from({ length: PARTICLE_COUNT }, () => ({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
-      r: Math.random() * 1.5 + 0.2,
-      vx: (Math.random() - 0.5) * 0.3,
-      vy: (Math.random() - 0.5) * 0.3,
-      alpha: Math.random() * 0.6 + 0.2,
-      color: Math.random() > 0.5 ? '#00f3ff' : '#bf00ff',
+      r: Math.random() * 2 + 0.3,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4,
+      alpha: Math.random() * 0.8 + 0.3,
+      color: ['#00ffff', '#ff00ff', '#aa44ff', '#ff8800', '#00ff88'][Math.floor(Math.random() * 5)],
     }))
 
     // ── Grid lines (cyberpunk perspective grid) ───────────
     const drawGrid = () => {
       const w = canvas.width
       const h = canvas.height
-      const vp = { x: w / 2, y: h * 0.6 } // vanishing point
 
-      ctx.strokeStyle = 'rgba(0, 243, 255, 0.04)'
+      ctx.strokeStyle = 'rgba(180, 80, 255, 0.07)'
       ctx.lineWidth = 1
 
       // Horizontal lines
       for (let i = 0; i < 20; i++) {
-        const y = vp.y + (h - vp.y) * (i / 20)
+        const y = h * 0.5 + (h * 0.5) * (i / 20)
         ctx.beginPath()
         ctx.moveTo(0, y)
         ctx.lineTo(w, y)
         ctx.stroke()
       }
 
-      // Vertical lines fanning from vanishing point
+      // Vanishing vertical lines
+      const vp = { x: w / 2, y: h * 0.5 }
       for (let i = -10; i <= 10; i++) {
         ctx.beginPath()
         ctx.moveTo(vp.x, vp.y)
-        ctx.lineTo(vp.x + i * 80, h)
+        ctx.lineTo(vp.x + i * 90, h)
         ctx.stroke()
       }
     }
@@ -73,11 +73,13 @@ export default function ParticleBackground() {
 
         ctx.beginPath()
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-        ctx.fillStyle =
-          p.color === '#00f3ff'
-            ? `rgba(0,243,255,${p.alpha})`
-            : `rgba(191,0,255,${p.alpha})`
-        ctx.shadowBlur = 6
+        // Convert hex color to rgba
+        const hex = p.color.replace('#','')
+        const r = parseInt(hex.substring(0,2),16)
+        const g = parseInt(hex.substring(2,4),16)
+        const b = parseInt(hex.substring(4,6),16)
+        ctx.fillStyle = `rgba(${r},${g},${b},${p.alpha})`
+        ctx.shadowBlur = 10
         ctx.shadowColor = p.color
         ctx.fill()
         ctx.shadowBlur = 0

@@ -12,8 +12,8 @@
   html, body, #root {
     width: 100%;
     height: 100%;
-    background: #050510;
-    color: #e0e0ff;
+    background: #12082a;
+    color: #f0f4ff;
     font-family: 'Rajdhani', sans-serif;
     overflow-x: hidden;
   }
@@ -35,27 +35,27 @@
 
 @layer components {
   .neon-text {
-    text-shadow: 0 0 7px #00f3ff, 0 0 10px #00f3ff, 0 0 21px #00f3ff;
+    text-shadow: 0 0 7px #00ffff, 0 0 14px #00ffff, 0 0 28px #00ffff;
   }
   .neon-text-purple {
-    text-shadow: 0 0 7px #bf00ff, 0 0 10px #bf00ff, 0 0 21px #bf00ff;
+    text-shadow: 0 0 7px #dd44ff, 0 0 14px #dd44ff, 0 0 28px #dd44ff;
   }
   .neon-border {
-    box-shadow: 0 0 5px #00f3ff, 0 0 10px #00f3ff44, inset 0 0 5px #00f3ff22;
+    box-shadow: 0 0 8px #00ffff, 0 0 16px #00ffff44, inset 0 0 8px #00ffff22;
   }
   .neon-border-purple {
-    box-shadow: 0 0 5px #bf00ff, 0 0 10px #bf00ff44, inset 0 0 5px #bf00ff22;
+    box-shadow: 0 0 8px #dd44ff, 0 0 16px #dd44ff44, inset 0 0 8px #dd44ff22;
   }
   .glass {
-    background: rgba(10, 10, 31, 0.7);
+    background: rgba(20, 8, 50, 0.75);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }
   .glass-card {
-    background: rgba(15, 15, 46, 0.6);
+    background: rgba(25, 10, 60, 0.8);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(0, 243, 255, 0.15);
+    border: 1px solid rgba(150, 80, 255, 0.3);
   }
   .btn-neon {
     @apply font-game font-bold tracking-widest uppercase px-8 py-3 rounded border transition-all duration-300 cursor-pointer;
@@ -84,20 +84,20 @@
     transform: scale(1.03);
   }
   .hp-bar-player {
-    background: linear-gradient(90deg, #00ff88, #00f3ff);
-    box-shadow: 0 0 8px #00ff88, 0 0 16px #00f3ff44;
+    background: linear-gradient(90deg, #00ff88, #00ffff);
+    box-shadow: 0 0 10px #00ff88, 0 0 20px #00ffff66;
   }
   .hp-bar-enemy {
-    background: linear-gradient(90deg, #ff4444, #ff00a0);
-    box-shadow: 0 0 8px #ff4444, 0 0 16px #ff00a044;
+    background: linear-gradient(90deg, #ff4444, #ff0080);
+    box-shadow: 0 0 10px #ff4444, 0 0 20px #ff008066;
   }
   .energy-bar {
-    background: linear-gradient(90deg, #bf00ff, #00f3ff);
-    box-shadow: 0 0 8px #bf00ff, 0 0 16px #00f3ff44;
+    background: linear-gradient(90deg, #dd44ff, #00ffff);
+    box-shadow: 0 0 10px #dd44ff, 0 0 20px #00ffff66;
   }
   .rage-bar {
-    background: linear-gradient(90deg, #ff6600, #ff0000);
-    box-shadow: 0 0 8px #ff6600, 0 0 16px #ff000044;
+    background: linear-gradient(90deg, #ff8800, #ff2200);
+    box-shadow: 0 0 10px #ff8800, 0 0 20px #ff220066;
   }
 }
 
@@ -170,10 +170,10 @@
 /* Gradient backgrounds */
 .bg-cyberpunk {
   background: 
-    radial-gradient(ellipse at 20% 50%, #0d0050 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 20%, #001a40 0%, transparent 50%),
-    radial-gradient(ellipse at 50% 80%, #150030 0%, transparent 50%),
-    #050510;
+    radial-gradient(ellipse at 20% 50%, rgba(120,0,255,0.35) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 20%, rgba(0,150,255,0.25) 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 90%, rgba(200,0,180,0.25) 0%, transparent 55%),
+    #12082a;
 }
 
 /* Loading animation */
